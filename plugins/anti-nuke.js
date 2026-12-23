@@ -1,4 +1,4 @@
-// Plugin by the punisher
+// Plugin by vantax staff
 const handler = m => m;
 
 handler.before = async function (m, { conn, participants, isBotAdmin }) {
