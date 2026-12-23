@@ -1,4 +1,4 @@
-//Plugin by the punisher
+//handler by the punisher
 import chalk from 'chalk';
 import { readdirSync, existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
@@ -12,9 +12,10 @@ global.plugins = global.plugins || {};
 
 const onlyDigits = (s = '') => String(s).replace(/\D/g, '');
 
-const inList = (list, jid = '') => {
+const inList = (list = [], jid = '') => {
+  if (!Array.isArray(list)) return false;
   const num = onlyDigits(jid.split('@')[0]);
-  return list.some((n) => onlyDigits(Array.isArray(n) ? n[0] : n) === num && num);
+  return Boolean(num) && list.some((n) => onlyDigits(Array.isArray(n) ? n[0] : n) === num);
 };
 
 export async function loadPlugins() {
@@ -45,56 +46,114 @@ function getText(m) {
     msg.extendedTextMessage?.text ||
     msg.imageMessage?.caption ||
     msg.videoMessage?.caption ||
+    msg.buttonsResponseMessage?.selectedButtonId ||
+    msg.listResponseMessage?.singleSelectReply?.selectedRowId ||
     ''
   );
 }
 
-export default async function handler(sock, m) {
-  if (!m.message || m.key.fromMe) return;
-
-  const text = getText(m);
-  if (!PREFIX.test(text)) return;
+export async function handler(chatUpdate) {
+  const conn = this;
+  const m = chatUpdate?.messages ? chatUpdate.messages[chatUpdate.messages.length - 1] : chatUpdate;
+  if (!m || !m.message || m.key?.fromMe) return;
 
   const chat = m.key.remoteJid;
   const sender = m.key.participant || chat;
   const isGroup = chat.endsWith('@g.us');
-  const [cmd, ...args] = text.slice(1).trim().split(/\s+/);
-  const command = cmd.toLowerCase();
+  const botJid = conn.user.id.split(':')[0] + '@s.whatsapp.net';
 
-  const ctx = {
-    sock, m, chat, sender, command, args,
-    text: args.join(' '),
-    isGroup,
-    isOwner: inList(global.owner, sender),
-    isMod: inList(global.mods, sender),
-    isPrem: inList(global.prems, sender),
-    reply: (t) => sock.sendMessage(chat, { text: t }, { quoted: m })
-  };
-  ctx.isMod = ctx.isMod || ctx.isOwner;
-  ctx.isPrem = ctx.isPrem || ctx.isOwner;
+  m.chat = chat;
+  m.sender = sender;
+  m.isGroup = isGroup;
+  m.reply = (t) => conn.sendMessage(chat, { text: t }, { quoted: m });
+  m.react = (emoji) => conn.sendMessage(chat, { react: { text: emoji, key: m.key } });
+
+  let groupMetadata = {};
+  let participants = [];
+  let isAdmin = false;
+  let isBotAdmin = false;
+
+  if (isGroup) {
+    try {
+      groupMetadata = await conn.groupMetadata(chat);
+      participants = groupMetadata.participants || [];
+      const userData = participants.find((p) => (p.id || p.jid) === sender);
+      const botData = participants.find((p) => (p.id || p.jid) === botJid);
+      isAdmin = Boolean(userData?.admin);
+      isBotAdmin = Boolean(botData?.admin);
+    } catch {}
+  }
+
+  const isROwner = inList(global.owner, sender);
+  const isOwner = isROwner;
+  const isMod = inList(global.mods, sender) || isOwner;
+  const isPrem = inList(global.prems, sender) || isOwner;
+
+  for (const plugin of Object.values(global.plugins)) {
+    if (plugin && typeof plugin.before === 'function') {
+      try {
+        await plugin.before.call(conn, m, {
+          conn,
+          participants,
+          groupMetadata,
+          isAdmin,
+          isBotAdmin,
+          isOwner,
+          isROwner,
+          isMod,
+          isPrem
+        });
+      } catch (e) {
+        console.log(chalk.red('✖ Errore in plugin.before:'), e.message);
+      }
+    }
+  }
+
+  const rawText = getText(m);
+  if (!PREFIX.test(rawText)) return;
+
+  const usedPrefix = rawText[0];
+  const [cmd, ...args] = rawText.slice(1).trim().split(/\s+/);
+  const command = (cmd || '').toLowerCase();
+  const text = args.join(' ');
 
   const plugin = Object.values(global.plugins).find((p) => matches(p, command));
   if (!plugin) return;
 
-  if (plugin.owner && !ctx.isOwner) return ctx.reply('⛔ Solo gli owner possono usare questo comando.');
-  if (plugin.mods && !ctx.isMod) return ctx.reply('⛔ Solo i moderatori possono usare questo comando.');
-  if (plugin.premium && !ctx.isPrem) return ctx.reply('⛔ Solo gli utenti premium possono usare questo comando.');
-  if (plugin.group && !isGroup) return ctx.reply('⛔ Questo comando funziona solo nei gruppi.');
-  if (plugin.private && isGroup) return ctx.reply('⛔ Questo comando funziona solo in privato.');
-
-  if (isGroup && (plugin.admin || plugin.botAdmin)) {
-    const meta = await sock.groupMetadata(chat);
-    const isAdmin = (jid) => meta.participants.some((p) => p.id === jid && p.admin);
-    const botJid = sock.user.id.split(':')[0] + '@s.whatsapp.net';
-    if (plugin.admin && !isAdmin(sender) && !ctx.isOwner) return ctx.reply('⛔ Solo gli admin del gruppo possono usare questo comando.');
-    if (plugin.botAdmin && !isAdmin(botJid)) return ctx.reply('⛔ Il bot deve essere admin del gruppo.');
-    ctx.groupMetadata = meta;
-  }
+  if ((plugin.rowner || plugin.owner) && !isOwner) return m.reply('⛔ Solo gli owner possono usare questo comando.');
+  if (plugin.mods && !isMod) return m.reply('⛔ Solo i moderatori possono usare questo comando.');
+  if (plugin.premium && !isPrem) return m.reply('⛔ Solo gli utenti premium possono usare questo comando.');
+  if (plugin.group && !isGroup) return m.reply('⛔ Questo comando funziona solo nei gruppi.');
+  if (plugin.private && isGroup) return m.reply('⛔ Questo comando funziona solo in privato.');
+  if (plugin.admin && !isAdmin && !isOwner) return m.reply('⛔ Solo gli admin del gruppo possono usare questo comando.');
+  if (plugin.botAdmin && !isBotAdmin) return m.reply('⛔ Il bot deve essere admin del gruppo.');
 
   try {
-    await plugin(ctx);
+    await plugin.call(conn, m, {
+      conn,
+      sock: conn,
+      chat,
+      sender,
+      usedPrefix,
+      command,
+      args,
+      text,
+      isGroup,
+      groupMetadata,
+      participants,
+      isAdmin,
+      isBotAdmin,
+      isOwner,
+      isROwner,
+      isMod,
+      isPrem,
+      reply: m.reply
+    });
   } catch (e) {
     console.log(chalk.red('✖ Errore nel comando:'), e);
-    ctx.reply('❌ Si è verificato un errore.');
+    m.reply('❌ Si è verificato un errore.');
   }
 }
+
+export default handler;
+
