@@ -1,3 +1,4 @@
+//main by the punisher
 import './config.js';
 import * as baileys from '@whiskeysockets/baileys';
 import pino from 'pino';
