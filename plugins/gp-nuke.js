@@ -1,3 +1,5 @@
+//plugin by endy
+
 let handler = async (m, { conn, command, usedPrefix }) => {
     const chat = global.db.data.chats[m.chat] || {}
 
