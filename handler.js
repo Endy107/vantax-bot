@@ -1,3 +1,4 @@
+//Plugin by the punisher
 import chalk from 'chalk';
 import { readdirSync, existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
