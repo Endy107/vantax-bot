@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { readdirSync, existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import printMessage from './lib/print.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGINS_DIR = join(__dirname, 'plugins');
@@ -185,6 +186,9 @@ export async function handler(chatUpdate) {
     isBotAdmin = Boolean(botData?.admin);
   }
 
+  const rawText = getText(m);
+  if (!m.text) m.text = rawText;
+
   m.chat = chat;
   m.sender = sender;
   m.senderNumber = senderNumber;
@@ -197,17 +201,7 @@ export async function handler(chatUpdate) {
   const isMod = inList(global.mods, sender, rawSender) || isOwner;
   const isPrem = inList(global.prems, sender, rawSender) || isOwner;
 
-  const rawText = getText(m);
-  const msgType = Object.keys(m.message || {}).find((k) => k !== 'messageContextInfo') || 'messaggio';
-  const previewText = rawText || `[${msgType}]`;
-
-  console.log(
-    chalk.gray(`[${new Date().toLocaleTimeString()}]`),
-    isGroup ? chalk.yellow('[GRUPPO]') : chalk.cyan('[PRIVATO]'),
-    chalk.white(`${senderNumber || sender}`),
-    chalk.gray(`in ${chat}:`),
-    chalk.green(previewText)
-  );
+  await printMessage(m, conn).catch(() => {});
 
   for (const plugin of Object.values(global.plugins)) {
     if (plugin && typeof plugin.before === 'function') {
