@@ -25,13 +25,11 @@ async function resolveRealJid(conn, rawJid = '', participants = [], msgKey = {})
   const decoded = decodeSafe(conn, rawJid);
   if (!decoded) return '';
 
-  // Se è già un JID telefonico standard, normalizza e restituisci
   if (decoded.endsWith('@s.whatsapp.net') || decoded.endsWith('@c.us')) {
     const num = onlyDigits(decoded.split('@')[0]);
     return num ? `${num}@s.whatsapp.net` : decoded;
   }
 
-  // Controlla eventuali campi alternativi presenti nella chiave del messaggio
   const altCandidates = [
     msgKey?.participantPn,
     msgKey?.remoteJidAlt,
@@ -46,7 +44,6 @@ async function resolveRealJid(conn, rawJid = '', participants = [], msgKey = {})
     }
   }
 
-  // Cerca nei partecipanti del gruppo se presente un JID/PN associato al LID
   if (Array.isArray(participants) && participants.length) {
     const match = participants.find((p) => {
       const ids = [p?.id, p?.jid, p?.lid].map((x) => decodeSafe(conn, x)).filter(Boolean);
@@ -66,7 +63,6 @@ async function resolveRealJid(conn, rawJid = '', participants = [], msgKey = {})
     }
   }
 
-  // Prova eventuale mappatura LID -> PN esposta dal repository del socket
   try {
     const lidMapping = conn?.signalRepository?.lidMapping;
     if (lidMapping && typeof lidMapping.getPNForLID === 'function') {
@@ -201,6 +197,18 @@ export async function handler(chatUpdate) {
   const isMod = inList(global.mods, sender, rawSender) || isOwner;
   const isPrem = inList(global.prems, sender, rawSender) || isOwner;
 
+  const rawText = getText(m);
+  const msgType = Object.keys(m.message || {}).find((k) => k !== 'messageContextInfo') || 'messaggio';
+  const previewText = rawText || `[${msgType}]`;
+
+  console.log(
+    chalk.gray(`[${new Date().toLocaleTimeString()}]`),
+    isGroup ? chalk.yellow('[GRUPPO]') : chalk.cyan('[PRIVATO]'),
+    chalk.white(`${senderNumber || sender}`),
+    chalk.gray(`in ${chat}:`),
+    chalk.green(previewText)
+  );
+
   for (const plugin of Object.values(global.plugins)) {
     if (plugin && typeof plugin.before === 'function') {
       try {
@@ -221,7 +229,6 @@ export async function handler(chatUpdate) {
     }
   }
 
-  const rawText = getText(m);
   if (!PREFIX.test(rawText)) return;
 
   const usedPrefix = rawText[0];
