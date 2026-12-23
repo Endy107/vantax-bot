@@ -17,21 +17,48 @@ const {
 } = baileys;
 const makeWASocket = baileys.default?.default || baileys.default || baileys.makeWASocket;
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const SESSION_DIR = join(__dirname, 'sessione');
+const SESSION_DIR = join(dirname(fileURLToPath(import.meta.url)), 'sessione');
 const logger = pino({ level: 'silent' });
 
-let mode = null;
 
-const ask = (q) => new Promise((res) => {
+let mode = null;    
+let number = '';
+
+
+
+const ask = (question) => new Promise((resolve) => {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  rl.question(q, (a) => { rl.close(); res(a.trim()); });
+  rl.question(question, (answer) => {
+    rl.close();
+    resolve(answer.trim());
+  });
 });
 
-const onlyDigits = (s = '') => String(s).replace(/\D/g, '');
+const onlyDigits = (text = '') => String(text).replace(/\D/g, '');
+
+async function chooseLoginMethod() {
+  let choice = '';
+  while (!['1', '2'].includes(choice)) {
+    choice = await ask('Come vuoi collegarti?\n  1) QR code\n  2) Codice con numero\nScelta: ');
+  }
+  mode = choice === '1' ? 'qr' : 'code';
+
+  if (mode === 'code') {
+    number = onlyDigits(global.botnumber);
+    while (!number) {
+      number = onlyDigits(await ask('Numero del bot (con prefisso, es. 39xxxxxxxxxx): '));
+    }
+  }
+}
+
+
 
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
+
+  
+  if (!state.creds.registered && !mode) await chooseLoginMethod();
+
   const { version } = await fetchLatestBaileysVersion();
 
   const sock = makeWASocket({
@@ -45,47 +72,59 @@ async function start() {
     }
   });
 
-  if (!sock.authState.creds.registered) {
-    if (!mode) {
-      let scelta = '';
-      while (!['1', '2'].includes(scelta)) {
-        scelta = await ask('Come vuoi collegarti?\n  1) QR code\n  2) Codice con numero\nScelta: ');
-      }
-      mode = scelta === '1' ? 'qr' : 'code';
-    }
-    if (mode === 'code') {
-      let number = onlyDigits(global.botnumber);
-      if (!number) number = onlyDigits(await ask('Numero del bot (con prefisso, es. 39xxxxxxxxxx): '));
-      const code = await sock.requestPairingCode(number);
-      console.log(chalk.cyan('Codice di collegamento:'), chalk.bold(code.match(/.{1,4}/g)?.join('-') || code));
-    }
-  }
+  let codeRequested = false;
 
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    
     if (qr && mode === 'qr') {
       console.log(chalk.cyan('Scansiona il QR da WhatsApp > Dispositivi collegati:'));
       qrcode.generate(qr, { small: true });
     }
-    if (connection === 'open') console.log(chalk.green(`✔ ${global.nomebot} è online`));
+
+    if (qr && mode === 'code' && !codeRequested) {
+      codeRequested = true;
+      try {
+        const code = await sock.requestPairingCode(number);
+        console.log(chalk.cyan('Codice di collegamento:'), chalk.bold(code.match(/.{1,4}/g).join('-')));
+      } catch (error) {
+        console.log(chalk.red('Codice non generato:'), error.message);
+      }
+    }
+
+    if (connection === 'open') {
+      console.log(chalk.green(`✔ ${global.nomebot} è online`));
+    }
+
     if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      if (code === DisconnectReason.loggedOut) {
+      const status = lastDisconnect?.error?.output?.statusCode;
+
+      if (status === DisconnectReason.loggedOut) {
         console.log(chalk.red('Sessione terminata: elimina la cartella "sessione" e riavvia.'));
         process.exit(1);
       }
-      console.log(chalk.yellow('Connessione chiusa, riconnessione...'));
-      start();
+
+      console.log(chalk.yellow(`Connessione chiusa (${status}), riconnessione...`));
+      setTimeout(start, 3000);
     }
   });
 
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     if (type !== 'notify') return;
-    for (const m of messages) handler(sock, m).catch((e) => console.log(e));
+    for (const message of messages) {
+      handler(sock, message).catch(console.log);
+    }
   });
 }
 
+
+
+process.on('unhandledRejection', (e) => console.log(chalk.red('Rifiutata:'), e));
+process.on('uncaughtException', (e) => console.log(chalk.red('Eccezione:'), e));
+
+await loadPlugins();
+await start();
 await loadPlugins();
 await start();
 
