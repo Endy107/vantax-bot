@@ -1,4 +1,4 @@
-//plugin by the punisher
+//plugin by the punisher & endy
 let handler = async (m, { conn }) => {
   if (m.fromMe) return;
 
@@ -21,7 +21,7 @@ let handler = async (m, { conn }) => {
 };
 
 handler.command = /^dio$/i;
-handler.help = ['dio'];
+handler.help = ['god'];
 handler.tags = ['owner']
 handler.gab = true;
 handler.group = true;
