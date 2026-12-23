@@ -9,7 +9,7 @@ const handler = async (m, { conn }) => {
   }
 
   try {
-    const sessionFolder = "./sessioni/";
+    const sessionFolder = "./sessione/";
 
     if (!existsSync(sessionFolder)) {
       return await conn.sendMessage(m.chat, {
