@@ -30,15 +30,19 @@ const DisconnectReason = {
     forbidden: 403,
     unavailableService: 503
 };
+
 const baileys = await import('@whiskeysockets/baileys');
 const { useMultiFileAuthState, makeCacheableSignalKeyStore, Browsers, jidNormalizedUser } = baileys;
 const { chain } = lodash;
 const PORT = process.env.PORT || process.env.SERVER_PORT || 3000;
+
 protoType();
 serialize();
+
 global.isLogoPrinted = false;
 global.qrGenerated = false;
 global.connectionMessagesPrinted = {};
+
 let methodCodeQR = process.argv.includes("qr");
 let methodCode = process.argv.includes("code");
 let phoneNumber = global.botNumberCode;
@@ -55,13 +59,33 @@ global.__require = function require(dir = import.meta.url) {
     return createRequire(dir);
 };
 
-global.API = (name, path = '/', query = {}, apikeyqueryname) => (name in global.APIs ? global.APIs[name] : name) + path + (query || apikeyqueryname ? '?' + new URLSearchParams(Object.entries({ ...query, ...(apikeyqueryname ? { [apikeyqueryname]: global.APIKeys[name in global.APIs ? global.APIs[name] : name] } : {}) })) : '');
-global.timestamp = { start: new Date };
+global.API = (name, path = '/', query = {}, apikeyqueryname) =>
+    (name in global.APIs ? global.APIs[name] : name) +
+    path +
+    (query || apikeyqueryname
+        ? '?' +
+          new URLSearchParams(
+              Object.entries({
+                  ...query,
+                  ...(apikeyqueryname
+                      ? { [apikeyqueryname]: global.APIKeys[name in global.APIs ? global.APIs[name] : name] }
+                      : {})
+              })
+          )
+        : '');
+
+global.timestamp = { start: new Date() };
 const __dirname = global.__dirname(import.meta.url);
 global.opts = new Object(yargs(process.argv.slice(2)).exitProcess(false).parse());
-global.prefix = new RegExp('^[' + (opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@').replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') + ']');
+global.prefix = new RegExp(
+    '^[' +
+        (opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@').replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') +
+        ']'
+);
+
 global.db = new Low(new JSONFile('database.json'), {});
 global.DATABASE = global.db;
+
 global.loadDatabase = async function loadDatabase() {
     if (global.db.READ) {
         return new Promise((resolve, reject) => {
@@ -93,6 +117,7 @@ global.loadDatabase = async function loadDatabase() {
     };
     global.db.chain = chain(global.db.data);
 };
+
 loadDatabase();
 
 global.creds = 'creds.json';
@@ -100,6 +125,7 @@ global.authFile = 'varesession';
 
 const { state, saveCreds } = await useMultiFileAuthState(global.authFile);
 const msgRetryCounterCache = new NodeCache();
+
 const question = (t) => {
     process.stdout.write(t);
     return new Promise((resolve) => {
@@ -132,10 +158,13 @@ ${c3('Digita 1 o 2 e premi Invio')} ${c1('›')} `);
 
 const groupMetadataCache = new NodeCache({ stdTTL: 300, useClones: false });
 global.groupCache = groupMetadataCache;
+
 const logger = pino({
     level: 'silent',
 });
+
 global.jidCache = new NodeCache({ stdTTL: 600, useClones: false });
+
 global.store = typeof baileys.makeInMemoryStore === 'function'
     ? baileys.makeInMemoryStore({ logger })
     : {
@@ -191,6 +220,7 @@ const makeDecodeJid = (jidCache) => {
         return decoded;
     };
 };
+
 const connectionOptions = {
     logger: logger,
     browser: Browsers.macOS('Safari'),
@@ -199,7 +229,6 @@ const connectionOptions = {
         keys: makeCacheableSignalKeyStore(state.keys, logger),
     },
     decodeJid: makeDecodeJid(global.jidCache),
-    printQRInTerminal: opzione === '1' || methodCodeQR ? true : false,
     cachedGroupMetadata: async (jid) => {
         const cached = global.groupCache.get(jid);
         if (cached) return cached;
@@ -225,31 +254,56 @@ const connectionOptions = {
     msgRetryCounterCache,
     retryRequestDelayMs: 500,
     maxMsgRetryCount: 5,
-    shouldIgnoreJid: jid => false,
+    shouldIgnoreJid: () => false,
 };
+
 global.conn = makeWASocket(connectionOptions);
 global.store.bind(global.conn.ev);
+
+let pairingRequested = false;
+
+async function requestBotPairingCode(sockInstance, rawNumber) {
+    if (!sockInstance || pairingRequested || sockInstance.authState?.creds?.registered) return;
+    const cleanNumber = String(rawNumber || '').replace(/\D/g, '');
+    if (!cleanNumber || cleanNumber.length < 8) {
+        console.log(chalk.red.bold('[Vantax-Bot] Numero di WhatsApp non valido. Inserisci prefisso + numero (es. 393471234567).'));
+        return;
+    }
+
+    pairingRequested = true;
+    try {
+        // Se la tua versione di Baileys non accetta il secondo argomento, usa: await sockInstance.requestPairingCode(cleanNumber)
+        let codeBot = await sockInstance.requestPairingCode(cleanNumber, 'VANTAX01');
+        codeBot = codeBot?.match(/.{1,4}/g)?.join('-') || codeBot;
+        console.log(chalk.bgCyan.black.bold(' CODICE VANTAX-BOT '), chalk.white.bold(codeBot));
+    } catch (err) {
+        pairingRequested = false;
+        console.error(chalk.red.bold('[Vantax-Bot] Errore richiesta codice abbinamento:'), err);
+    }
+}
+
 if (!fs.existsSync(`./${authFile}/creds.json`)) {
     if (opzione === '2' || methodCode) {
         opzione = '2';
         if (!conn.authState.creds.registered) {
             let addNumber;
             if (phoneNumber) {
-                addNumber = phoneNumber.replace(/[^0-9]/g, '');
+                addNumber = String(phoneNumber).replace(/\D/g, '');
             } else {
                 phoneNumber = await question(chalk.cyan.bold(`Inserisci il numero di WhatsApp (es. +393471234567)\n› `));
-                addNumber = phoneNumber.replace(/\D/g, '');
+                addNumber = String(phoneNumber).replace(/\D/g, '');
                 if (!phoneNumber.startsWith('+')) phoneNumber = `+${phoneNumber}`;
             }
-            setTimeout(async () => {
-                let codeBot = await conn.requestPairingCode(addNumber, 'VANTAX01');
-                codeBot = codeBot?.match(/.{1,4}/g)?.join("-") || codeBot;
-                console.log(chalk.bgCyan.black.bold(' CODICE VANTAX-BOT '), chalk.white.bold(codeBot));
+
+            setTimeout(() => {
+                requestBotPairingCode(global.conn, addNumber);
             }, 3000);
         }
     }
 }
+
 conn.isInit = false;
+
 if (!opts['test']) {
     if (global.db) setInterval(async () => {
         if (global.db.data) await global.db.write();
@@ -272,21 +326,27 @@ if (!opts['test']) {
         }
     }, 30 * 1000);
 }
+
 if (opts['server']) (await import('./server.js')).default(global.conn, PORT);
+
 async function connectionUpdate(update) {
     const { connection, lastDisconnect, isNewLogin, qr } = update;
     global.stopped = connection;
     if (isNewLogin) conn.isInit = true;
+
     const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode;
     if (code && code !== DisconnectReason.loggedOut) {
         await global.reloadHandler(true).catch(console.error);
-        global.timestamp.connect = new Date;
+        global.timestamp.connect = new Date();
     }
+
     if (global.db.data == null) await loadDatabase();
+
     if (qr && (opzione === '1' || methodCodeQR) && !global.qrGenerated) {
         console.log(chalk.cyan.bold(`\n[Vantax-Bot] Scansiona il codice QR entro 45 secondi.`));
         global.qrGenerated = true;
     }
+
     if (connection === 'open') {
         global.qrGenerated = false;
         global.connectionMessagesPrinted = {};
@@ -295,6 +355,7 @@ async function connectionUpdate(update) {
             global.isLogoPrinted = true;
         }
     }
+
     if (connection === 'close') {
         const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode;
         if (reason === DisconnectReason.badSession) {
@@ -345,7 +406,12 @@ async function connectionUpdate(update) {
         }
     }
 }
+
 process.on('uncaughtException', console.error);
+process.on('unhandledRejection', (reason) => {
+    console.error(chalk.red.bold('[Vantax-Bot] Unhandled Rejection:'), reason);
+});
+
 (async () => {
     try {
         conn.ev.on('connection.update', connectionUpdate);
@@ -355,8 +421,10 @@ process.on('uncaughtException', console.error);
         console.error(chalk.red.bold(`[Vantax-Bot] Errore di avvio:`), error);
     }
 })();
+
 let isInit = true;
 let handler = await import('./handler.js');
+
 global.reloadHandler = async function (restatConn) {
     try {
         const Handler = await import(`./handler.js?update=${Date.now()}`).catch(console.error);
@@ -424,9 +492,11 @@ if (!global.__processedCallsCleanupInterval) {
         }
     }, 180000);
 }
+
 const pluginFolder = global.__dirname(join(__dirname, './plugins/index'));
 const pluginFilter = (filename) => /\.js$/.test(filename);
 global.plugins = {};
+
 async function filesInit() {
     for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
         try {
@@ -439,7 +509,9 @@ async function filesInit() {
         }
     }
 }
+
 filesInit().then((_) => Object.keys(global.plugins)).catch(console.error);
+
 global.reload = async (_ev, filename) => {
     if (pluginFilter(filename)) {
         const dir = global.__filename(join(pluginFolder, filename), true);
@@ -450,7 +522,7 @@ global.reload = async (_ev, filename) => {
                 return delete global.plugins[filename];
             }
         } else conn.logger.info(chalk.green(`+ Nuovo plugin: ${filename}`));
-        
+
         try {
             const module = (await import(`${global.__filename(dir)}?update=${Date.now()}`));
             global.plugins[filename] = module.default || module;
@@ -461,10 +533,13 @@ global.reload = async (_ev, filename) => {
         }
     }
 };
+
 Object.freeze(global.reload);
 const pluginWatcher = watch(pluginFolder, global.reload);
 pluginWatcher.setMaxListeners(20);
+
 await global.reloadHandler();
+
 async function _quickTest() {
     const test = await Promise.all([
         spawn('ffmpeg'),
@@ -490,6 +565,7 @@ async function _quickTest() {
     global.support = { ffmpeg, ffprobe, ffmpegWebp, convert, magick, gm, find };
     Object.freeze(global.support);
 }
+
 function clearDirectory(dirPath) {
     if (!existsSync(dirPath)) {
         try {
@@ -518,6 +594,7 @@ function clearDirectory(dirPath) {
     });
     return deleted;
 }
+
 setInterval(async () => {
     if (global.stopped === 'close' || !conn || !conn.user) return;
     const deleted = clearDirectory(join(__dirname, 'temp'));
@@ -525,9 +602,11 @@ setInterval(async () => {
         console.log(chalk.green(`\n[Vantax-Bot] Pulizia temp: ${deleted} file rimossi.`));
     }
 }, 1000 * 60 * 60);
+
 _quickTest().then(() => conn.logger.info(chalk.bold.magentaBright(``)));
+
 let filePath = fileURLToPath(import.meta.url);
 const mainWatcher = watch(filePath, async () => {
-  console.log(chalk.bgCyan.black.bold(" File: 'base.js' Aggiornato "))
+    console.log(chalk.bgCyan.black.bold(" File: 'base.js' Aggiornato "));
 });
 mainWatcher.setMaxListeners(20);
