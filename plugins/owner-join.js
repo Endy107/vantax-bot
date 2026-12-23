@@ -1,4 +1,4 @@
-//plugin by the punisher
+//plugin by the punisher & endy
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 let handler = async (m, { conn, text, usedPrefix, command }) => {
@@ -18,7 +18,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     try {
         await conn.groupAcceptInvite(code);
         
-        let successMsg = `✅ *Ingresso riuscito*\n🤖 *Bot:* ${global.db?.data?.nomedelbot || 'THE PUNISHER-BOT'}`;
+        let successMsg = `✅ *Ingresso riuscito*\n🤖 *Bot:* ${global.db?.data?.nomedelbot || 'VANTAX BOT'}`;
         
         await m.reply(successMsg);
     } catch (e) {
