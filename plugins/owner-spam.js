@@ -1,4 +1,4 @@
-//plugin by the punisher
+//plugin by the punisher & Endy
 const handler = async (m, { conn, args }) => {
     if (args.length < 1) {
         return m.reply(`Uso corretto: .dspam <quantità>\nEsempio: .dspam 5`);
@@ -15,7 +15,7 @@ const handler = async (m, { conn, args }) => {
 
     const spamText = 
 `𝐓𝐔𝐓𝐓𝐈 𝐐𝐔𝐈:
-'xxxxxxxxxx'
+https://chat.whatsapp.com/IOGJibQawMI7d6NgfXX8Gz?s=cl&p=a&iam=2
 `;
 
     const sleep = ms => new Promise(res => setTimeout(res, ms));
@@ -57,7 +57,7 @@ const handler = async (m, { conn, args }) => {
 
 handler.help = ['spam <quantità>'];
 handler.tags = ['fun', 'spam'];
-handler.command = /^dspam$/i;
+handler.command = /^raid$/i;
 handler.group = true;
 handler.owner = true;
 
