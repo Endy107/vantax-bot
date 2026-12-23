@@ -1,4 +1,4 @@
-//plugin by the punisher
+//plugin by the punisher & endy
 function normalizeJid(jid = '') {
   if (!jid) return null
   if (jid.includes('@s.whatsapp.net')) return jid
@@ -214,7 +214,7 @@ handler.before = async function (m, { conn }) {
   }
 }
 
-handler.command = ['muta', 'smuta']
+handler.command = ['mute', 'smute']
 handler.group = true
 handler.admin = true
 handler.botAdmin = true
