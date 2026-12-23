@@ -3,7 +3,7 @@ import { watchFile, unwatchFile } from 'fs';
 import chalk from 'chalk';
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
-import cheerio from 'cheerio';
+import * as cheerio from 'cheerio';
 import fetch from 'node-fetch';
 import axios from 'axios';
 import moment from 'moment-timezone';
@@ -33,6 +33,34 @@ global.prems = ['xxxx', 'xxxx'];
 
 global.multiplier = 69;
 global.maxwarn = '4';
+
+const emotttt = {
+  exp: '✉️',
+  money: '💵',
+  potion: '🥤',
+  diamond: '💎',
+  common: '📦',
+  uncommon: '🛍️',
+  mythic: '🎁',
+  legendary: '🗃️',
+  pet: '🐾',
+  trash: '🗑',
+  armor: '🥼',
+  sword: '⚔️',
+  wood: '🪵',
+  stone: '🪨',
+  string: '🕸️',
+  iron: '⛓️',
+  gold: '🪙',
+  emerald: '💚',
+  horse: '🐎',
+  cat: '🐈',
+  dog: '🐕',
+  fox: '🦊',
+  food: '🥙',
+  health: '❤️',
+  level: '🧬'
+};
 
 global.cheerio = cheerio;
 global.fs = fs;
