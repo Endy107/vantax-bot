@@ -5,7 +5,8 @@ import './config.js';
 import { createRequire } from 'module';
 import path, { join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { platform } from 'process';
+import { platform, stdin as input, stdout as output } from 'process';
+import readline from 'readline/promises';
 import fs, { readdirSync, statSync, unlinkSync, existsSync, mkdirSync, rmSync, watch } from 'fs';
 import yargs from 'yargs';
 import { spawn } from 'child_process';
@@ -126,13 +127,14 @@ global.authFile = 'varesession';
 const { state, saveCreds } = await useMultiFileAuthState(global.authFile);
 const msgRetryCounterCache = new NodeCache();
 
-const question = (t) => {
-    process.stdout.write(t);
-    return new Promise((resolve) => {
-        process.stdin.once('data', (data) => {
-            resolve(data.toString().trim());
-        });
-    });
+const askLine = async (promptText) => {
+    const rl = readline.createInterface({ input, output });
+    try {
+        const answer = await rl.question(promptText);
+        return String(answer || '').trim();
+    } finally {
+        rl.close();
+    }
 };
 
 let opzione;
@@ -143,7 +145,7 @@ if (!methodCodeQR && !methodCode && !fs.existsSync(`./${authFile}/creds.json`)) 
         const c3 = chalk.hex('#80DEEA');
         const c4 = chalk.hex('#E0F7FA');
 
-        opzione = await question(`\n${c1('━━━ [ Vantax-Bot • ACCESSO ] ━━━')}
+        opzione = await askLine(`\n${c1('━━━ [ Vantax-Bot • ACCESSO ] ━━━')}
 ${c3('Metodo di autenticazione:')}
 ${c2('  1.')} ${c4('Scansione QR Code')}
 ${c2('  2.')} ${c4('Codice di abbinamento (8 cifre)')}
@@ -260,6 +262,7 @@ const connectionOptions = {
 global.conn = makeWASocket(connectionOptions);
 global.store.bind(global.conn.ev);
 
+// --- Logica Pairing interna a base.js ---
 let pairingRequested = false;
 
 async function requestBotPairingCode(sockInstance, rawNumber) {
@@ -272,7 +275,6 @@ async function requestBotPairingCode(sockInstance, rawNumber) {
 
     pairingRequested = true;
     try {
-        // Se la tua versione di Baileys non accetta il secondo argomento, usa: await sockInstance.requestPairingCode(cleanNumber)
         let codeBot = await sockInstance.requestPairingCode(cleanNumber, 'VANTAX01');
         codeBot = codeBot?.match(/.{1,4}/g)?.join('-') || codeBot;
         console.log(chalk.bgCyan.black.bold(' CODICE VANTAX-BOT '), chalk.white.bold(codeBot));
@@ -290,9 +292,18 @@ if (!fs.existsSync(`./${authFile}/creds.json`)) {
             if (phoneNumber) {
                 addNumber = String(phoneNumber).replace(/\D/g, '');
             } else {
-                phoneNumber = await question(chalk.cyan.bold(`Inserisci il numero di WhatsApp (es. +393471234567)\n› `));
-                addNumber = String(phoneNumber).replace(/\D/g, '');
-                if (!phoneNumber.startsWith('+')) phoneNumber = `+${phoneNumber}`;
+                let cleanDigits = '';
+                while (cleanDigits.length < 8) {
+                    const rawAnswer = await askLine(
+                        chalk.cyan.bold(`Inserisci il numero di WhatsApp con prefisso internazionale (es. 393471234567)\n› `)
+                    );
+                    cleanDigits = rawAnswer.replace(/\D/g, '');
+                    if (cleanDigits.length < 8) {
+                        console.log(chalk.red.bold('[Vantax-Bot] Numero troppo corto o incompleto, riprova.'));
+                    }
+                }
+                addNumber = cleanDigits;
+                phoneNumber = `+${cleanDigits}`;
             }
 
             setTimeout(() => {
@@ -301,6 +312,7 @@ if (!fs.existsSync(`./${authFile}/creds.json`)) {
         }
     }
 }
+// --- Fine Logica Pairing interna a base.js ---
 
 conn.isInit = false;
 
