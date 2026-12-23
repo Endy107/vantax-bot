@@ -151,6 +151,9 @@ export async function handler(chatUpdate) {
   const isGroup = chat.endsWith('@g.us');
   const botIdRaw = conn?.user?.id || '';
   const botJid = botIdRaw ? `${onlyDigits(botIdRaw.split(':')[0])}@s.whatsapp.net` : '';
+  const botLid = decodeSafe(conn, conn?.user?.lid || '');
+  const botLidNum = onlyDigits(botLid.split('@')[0]);
+  const botNum = onlyDigits(botJid.split('@')[0]);
 
   let groupMetadata = {};
   let participants = [];
@@ -178,9 +181,18 @@ export async function handler(chatUpdate) {
       return pJid === sender || pLid === rawSender || (senderNumber && pNum === senderNumber);
     });
     const botData = participants.find((p) => {
-      const pJid = decodeSafe(conn, p?.id || p?.jid || '');
-      const pNum = onlyDigits(pJid.split('@')[0]);
-      return pJid === botJid || (botJid && pNum === onlyDigits(botJid.split('@')[0]));
+      const ids = [p?.id, p?.jid, p?.lid].map((x) => decodeSafe(conn, x)).filter(Boolean);
+      const nums = [p?.id, p?.jid, p?.lid, p?.phoneNumber]
+        .map((x) => onlyDigits(String(x || '').split('@')[0]))
+        .filter(Boolean);
+
+      const jidMatch = botJid && ids.includes(botJid);
+      const lidMatch = botLid && ids.includes(botLid);
+      const numMatch =
+        (botNum && nums.includes(botNum)) ||
+        (botLidNum && nums.includes(botLidNum));
+
+      return jidMatch || lidMatch || numMatch;
     });
     isAdmin = Boolean(userData?.admin);
     isBotAdmin = Boolean(botData?.admin);
