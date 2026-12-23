@@ -20,11 +20,12 @@ global.wait = 'ⓘ 𝐂𝐚𝐫𝐢𝐜𝐚𝐦𝐞𝐧𝐭𝐨 ...';
 
 // USO CORRETTO: ['NUM ES 39389...', 'NOME', true],
 global.owner = [
-  ['xxxx', 'xxxx', true],
-  ['xxxx', 'xxxx', true],
-  ['xxxx', 'xxxx', true],
-  ['xxxx', 'xxxx', true],
-  ['xxxx']
+  ['97577580412', 'Mortex', true],
+  ['5735061109', 'Vantax bot', true],
+  ['391501989497', 'Endy', true],
+  ['79524931364', 'Punisher', true],
+  ['56946339726', 'Entor', true],
+  ['393513766377', 'Roby', true]
 ];
 
 
