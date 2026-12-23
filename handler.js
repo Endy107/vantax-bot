@@ -12,10 +12,90 @@ global.plugins = global.plugins || {};
 
 const onlyDigits = (s = '') => String(s).replace(/\D/g, '');
 
-const inList = (list = [], jid = '') => {
+const decodeSafe = (conn, jid = '') => {
+  if (!jid) return '';
+  try {
+    return typeof conn?.decodeJid === 'function' ? conn.decodeJid(jid) : jid;
+  } catch {
+    return jid;
+  }
+};
+
+async function resolveRealJid(conn, rawJid = '', participants = [], msgKey = {}) {
+  const decoded = decodeSafe(conn, rawJid);
+  if (!decoded) return '';
+
+  // Se è già un JID telefonico standard, normalizza e restituisci
+  if (decoded.endsWith('@s.whatsapp.net') || decoded.endsWith('@c.us')) {
+    const num = onlyDigits(decoded.split('@')[0]);
+    return num ? `${num}@s.whatsapp.net` : decoded;
+  }
+
+  // Controlla eventuali campi alternativi presenti nella chiave del messaggio
+  const altCandidates = [
+    msgKey?.participantPn,
+    msgKey?.remoteJidAlt,
+    msgKey?.participantAlt
+  ].filter(Boolean);
+
+  for (const cand of altCandidates) {
+    const decCand = decodeSafe(conn, cand);
+    if (decCand.endsWith('@s.whatsapp.net') || decCand.endsWith('@c.us')) {
+      const num = onlyDigits(decCand.split('@')[0]);
+      if (num) return `${num}@s.whatsapp.net`;
+    }
+  }
+
+  // Cerca nei partecipanti del gruppo se presente un JID/PN associato al LID
+  if (Array.isArray(participants) && participants.length) {
+    const match = participants.find((p) => {
+      const ids = [p?.id, p?.jid, p?.lid].map((x) => decodeSafe(conn, x)).filter(Boolean);
+      return ids.includes(decoded) || ids.includes(rawJid);
+    });
+    if (match) {
+      const phoneCandidate = match.jid || match.phoneNumber || match.id;
+      const decPhone = decodeSafe(conn, phoneCandidate);
+      if (decPhone && !decPhone.endsWith('@lid')) {
+        const num = onlyDigits(decPhone.split('@')[0]);
+        if (num) return `${num}@s.whatsapp.net`;
+      }
+      if (match.phoneNumber) {
+        const num = onlyDigits(match.phoneNumber);
+        if (num) return `${num}@s.whatsapp.net`;
+      }
+    }
+  }
+
+  // Prova eventuale mappatura LID -> PN esposta dal repository del socket
+  try {
+    const lidMapping = conn?.signalRepository?.lidMapping;
+    if (lidMapping && typeof lidMapping.getPNForLID === 'function') {
+      const pn = await lidMapping.getPNForLID(decoded);
+      if (pn) {
+        const num = onlyDigits(String(pn).split('@')[0]);
+        if (num) return `${num}@s.whatsapp.net`;
+      }
+    }
+  } catch {}
+
+  return decoded;
+}
+
+const inList = (list = [], ...candidates) => {
   if (!Array.isArray(list)) return false;
-  const num = onlyDigits(jid.split('@')[0]);
-  return Boolean(num) && list.some((n) => onlyDigits(Array.isArray(n) ? n[0] : n) === num);
+  const candidateNums = new Set(
+    candidates
+      .filter(Boolean)
+      .map((jid) => onlyDigits(String(jid).split('@')[0]))
+      .filter(Boolean)
+  );
+  if (!candidateNums.size) return false;
+
+  return list.some((entry) => {
+    const rawNum = Array.isArray(entry) ? entry[0] : entry;
+    const ownerNum = onlyDigits(rawNum);
+    return Boolean(ownerNum) && candidateNums.has(ownerNum);
+  });
 };
 
 export async function loadPlugins() {
@@ -57,16 +137,23 @@ export async function handler(chatUpdate) {
   const m = chatUpdate?.messages ? chatUpdate.messages[chatUpdate.messages.length - 1] : chatUpdate;
   if (!m || !m.message || m.key?.fromMe) return;
 
-  const chat = m.key.remoteJid;
-  const sender = m.key.participant || chat;
-  const isGroup = chat.endsWith('@g.us');
-  const botJid = conn.user.id.split(':')[0] + '@s.whatsapp.net';
+  if (global.db && !global.db.data) {
+    if (typeof global.loadDatabase === 'function') {
+      await global.loadDatabase().catch(() => {});
+    }
+  }
+  if (global.db && typeof global.db.data === 'object' && global.db.data !== null) {
+    global.db.data.chats = global.db.data.chats || {};
+    global.db.data.users = global.db.data.users || {};
+    global.db.data.settings = global.db.data.settings || {};
+  }
 
-  m.chat = chat;
-  m.sender = sender;
-  m.isGroup = isGroup;
-  m.reply = (t) => conn.sendMessage(chat, { text: t }, { quoted: m });
-  m.react = (emoji) => conn.sendMessage(chat, { react: { text: emoji, key: m.key } });
+  const rawChat = m.key?.remoteJid || '';
+  const chat = decodeSafe(conn, rawChat);
+  const rawSender = m.key?.participant || rawChat;
+  const isGroup = chat.endsWith('@g.us');
+  const botIdRaw = conn?.user?.id || '';
+  const botJid = botIdRaw ? `${onlyDigits(botIdRaw.split(':')[0])}@s.whatsapp.net` : '';
 
   let groupMetadata = {};
   let participants = [];
@@ -75,19 +162,44 @@ export async function handler(chatUpdate) {
 
   if (isGroup) {
     try {
-      groupMetadata = await conn.groupMetadata(chat);
-      participants = groupMetadata.participants || [];
-      const userData = participants.find((p) => (p.id || p.jid) === sender);
-      const botData = participants.find((p) => (p.id || p.jid) === botJid);
-      isAdmin = Boolean(userData?.admin);
-      isBotAdmin = Boolean(botData?.admin);
-    } catch {}
+      groupMetadata = (await conn.groupMetadata(chat)) || {};
+      participants = Array.isArray(groupMetadata.participants) ? groupMetadata.participants : [];
+    } catch {
+      groupMetadata = {};
+      participants = [];
+    }
   }
 
-  const isROwner = inList(global.owner, sender);
+  const sender = await resolveRealJid(conn, rawSender, participants, m.key);
+  const senderNumber = onlyDigits(sender.split('@')[0]);
+
+  if (isGroup && participants.length) {
+    const userData = participants.find((p) => {
+      const pJid = decodeSafe(conn, p?.id || p?.jid || '');
+      const pLid = decodeSafe(conn, p?.lid || '');
+      const pNum = onlyDigits((pJid || pLid || '').split('@')[0]);
+      return pJid === sender || pLid === rawSender || (senderNumber && pNum === senderNumber);
+    });
+    const botData = participants.find((p) => {
+      const pJid = decodeSafe(conn, p?.id || p?.jid || '');
+      const pNum = onlyDigits(pJid.split('@')[0]);
+      return pJid === botJid || (botJid && pNum === onlyDigits(botJid.split('@')[0]));
+    });
+    isAdmin = Boolean(userData?.admin);
+    isBotAdmin = Boolean(botData?.admin);
+  }
+
+  m.chat = chat;
+  m.sender = sender;
+  m.senderNumber = senderNumber;
+  m.isGroup = isGroup;
+  m.reply = (t) => conn.sendMessage(chat, { text: t }, { quoted: m });
+  m.react = (emoji) => conn.sendMessage(chat, { react: { text: emoji, key: m.key } });
+
+  const isROwner = inList(global.owner, sender, rawSender);
   const isOwner = isROwner;
-  const isMod = inList(global.mods, sender) || isOwner;
-  const isPrem = inList(global.prems, sender) || isOwner;
+  const isMod = inList(global.mods, sender, rawSender) || isOwner;
+  const isPrem = inList(global.prems, sender, rawSender) || isOwner;
 
   for (const plugin of Object.values(global.plugins)) {
     if (plugin && typeof plugin.before === 'function') {
@@ -104,7 +216,7 @@ export async function handler(chatUpdate) {
           isPrem
         });
       } catch (e) {
-        console.log(chalk.red('✖ Errore in plugin.before:'), e.message);
+        console.log(chalk.red('✖ Errore in plugin.before:'), e?.message || e);
       }
     }
   }
@@ -134,6 +246,7 @@ export async function handler(chatUpdate) {
       sock: conn,
       chat,
       sender,
+      senderNumber,
       usedPrefix,
       command,
       args,
@@ -156,4 +269,3 @@ export async function handler(chatUpdate) {
 }
 
 export default handler;
-
