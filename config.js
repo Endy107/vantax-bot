@@ -28,9 +28,8 @@ global.owner = [
   ['393513766377', 'Roby', true]
 ];
 
-
-global.mods = ['xxxx'];
-global.prems = ['xxxx', 'xxxx'];
+global.mods = [];
+global.prems = [];
 
 global.multiplier = 69;
 global.maxwarn = '4';
@@ -77,8 +76,6 @@ global.rpg = {
     return emotttt[results[0][0]];
   }
 };
-
-
 
 const file = fileURLToPath(import.meta.url);
 watchFile(file, () => {
