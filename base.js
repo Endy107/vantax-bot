@@ -14,6 +14,7 @@ import lodash from 'lodash';
 import chalk from 'chalk';
 import { format } from 'util';
 import pino from 'pino';
+import qrcode from 'qrcode-terminal';
 import { makeWASocket, protoType, serialize } from './lib/simple.js';
 import { Low } from 'lowdb';
 import { JSONFile } from 'lowdb/node';
@@ -275,7 +276,7 @@ async function requestBotPairingCode(sockInstance, rawNumber) {
 
     pairingRequested = true;
     try {
-        let codeBot = await sockInstance.requestPairingCode(cleanNumber, 'VANTAX01');
+        let codeBot = await sockInstance.requestPairingCode(cleanNumber);
         codeBot = codeBot?.match(/.{1,4}/g)?.join('-') || codeBot;
         console.log(chalk.bgCyan.black.bold(' CODICE VANTAX-BOT '), chalk.white.bold(codeBot));
     } catch (err) {
@@ -354,9 +355,12 @@ async function connectionUpdate(update) {
 
     if (global.db.data == null) await loadDatabase();
 
-    if (qr && (opzione === '1' || methodCodeQR) && !global.qrGenerated) {
-        console.log(chalk.cyan.bold(`\n[Vantax-Bot] Scansiona il codice QR entro 45 secondi.`));
-        global.qrGenerated = true;
+    if (qr && (opzione === '1' || methodCodeQR)) {
+        if (!global.qrGenerated) {
+            console.log(chalk.cyan.bold(`\n[Vantax-Bot] Scansiona il codice QR entro 45 secondi.`));
+            global.qrGenerated = true;
+        }
+        qrcode.generate(qr, { small: true });
     }
 
     if (connection === 'open') {
