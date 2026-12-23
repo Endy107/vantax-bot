@@ -1,3 +1,4 @@
+//plugin by the punisher
 let handler = async (m, { conn, text, command, isAdmin, isOwner }) => {
   const chat = global.db.data.chats[m.chat]
   const isAntinukeOn = chat?.antinuke || false
