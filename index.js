@@ -124,7 +124,7 @@ async function launchBot(entryScript) {
   });
 
   const spawnWorker = () => {
-    const worker = fork();
+    const worker = cluster.fork();
     activeChild = worker;
 
     worker.on('message', (msg) => {
