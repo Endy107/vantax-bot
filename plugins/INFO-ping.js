@@ -1,3 +1,4 @@
+// plugin by endy
 const handler = async (m, { conn }) => {
   const start = process.hrtime.bigint()
   await conn.readMessages([m.key])
