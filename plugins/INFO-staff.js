@@ -2,7 +2,7 @@
 const handler = async (m, { conn }) => {
   const staff = [
     { name: 'Mortex', displayName: '𝑴𝒐𝒓𝒕𝒆𝒙', number: '97577580412', role: 'Sviluppatore' },
-    { name: 'Endy', displayName: '𝙴𝚗𝚍𝚢', number: '391501989497', role: 'Sviluppatore' },
+    { name: 'Endy', displayName: '𝙴𝚗𝚍𝚢', number: '393501989497', role: 'Sviluppatore' },
     { name: 'Punisher', displayName: '𝐏𝐮𝐧𝐢𝐬𝐡𝐞𝐫', number: '79524931364', role: 'Staff' },
     { name: 'Entor', displayName: '𝓔𝓷𝓽𝓸𝓻', number: '56946339726', role: 'Staff' },
     { name: 'Roby', displayName: '𝕽𝖔𝖇𝖞', number: '393513766377', role: 'Staff' }
