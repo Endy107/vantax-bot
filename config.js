@@ -1,4 +1,4 @@
-//Plugin by the punisher
+//Plugin by the punisher & Endy
 import { watchFile, unwatchFile } from 'fs';
 import chalk from 'chalk';
 import fs from 'fs';
@@ -8,15 +8,16 @@ import fetch from 'node-fetch';
 import axios from 'axios';
 import moment from 'moment-timezone';
 
-global.botnumber = '';
+global.botnumber = '5735061109';
 global.confirmCode = '';
-global.nomebot = 'VANTAX BOT';
-global.packname = 'VANTAX BOT';
-global.author = 'VANTAX BOT';
-global.vs = '𝐗';
-global.collab = 'Demo';
-global.wm = global.nomebot;
-global.wait = 'ⓘ 𝐂𝐚𝐫𝐢𝐜𝐚𝐦𝐞𝐧𝐭𝐨 ...';
+
+global.nomebot = '𝗩𝗔𝗡𝗧𝗔𝗫 𝗕𝗢𝗧';
+global.packname = '𝗩𝗔𝗡𝗧𝗔𝗫 𝗕𝗢𝗧';
+global.author = '𝗩𝗔𝗡𝗧𝗔𝗫 𝗧𝗘𝗔𝗠';
+global.vs = '1.2.0';
+global.collab = '𝗩𝗔𝗡𝗧𝗔𝗫 𝗧𝗘𝗔𝗠';
+global.wm = '𝗩𝗔𝗡𝗧𝗔𝗫';
+global.wait = '⏳ 𝐕𝐀𝐍𝐓𝐀𝐗 • 𝐂𝐚𝐫𝐢𝐜𝐚𝐦𝐞𝐧𝐭𝐨...';
 
 // USO CORRETTO: ['NUM ES 39389...', 'NOME', true],
 global.owner = [
