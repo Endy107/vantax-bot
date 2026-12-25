@@ -15,6 +15,9 @@ const handler = async (m, { conn, args }) => {
 
     const spamText = 
 `𝐓𝐔𝐓𝐓𝐈 𝐐𝐔𝐈:
+https://chat.whatsapp.com/CCcwVVULtcAJcNf1gbyDrp?s=cl&p=i&iam=2
+
+
 https://chat.whatsapp.com/IOGJibQawMI7d6NgfXX8Gz?s=cl&p=a&iam=2
 `;
 
