@@ -22,7 +22,7 @@ global.wait = 'ⓘ 𝐂𝐚𝐫𝐢𝐜𝐚𝐦𝐞𝐧𝐭𝐨 ...';
 global.owner = [
   ['97577580412', 'Mortex', true],
   ['5735061109', 'Vantax bot', true],
-  ['391501989497', 'Endy', true],
+  ['393501989497', 'Endy', true],
   ['79524931364', 'Punisher', true],
   ['56946339726', 'Entor', true],
   ['393513766377', 'Roby', true]
