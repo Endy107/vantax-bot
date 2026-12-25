@@ -1,3 +1,5 @@
+// plugin by endy 
+
 const handler = async (m, { conn, usedPrefix }) => {
   if (!global.db.data.settings) global.db.data.settings = {}
   if (!global.db.data.settings[conn.user.jid]) {
