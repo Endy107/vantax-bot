@@ -46,7 +46,7 @@ const handler = async (m, { conn, usedPrefix }) => {
   try {
     profilePicture = await conn.profilePictureUrl(conn.user.jid, 'image')
   } catch {
-    profilePicture = 'https://i.ibb.co/BKHtdBNp/default-avatar-profile-icon-1280x1280.jpg'
+    profilePicture = 'https://ibb.co/fdGQtgRJ/default-avatar-profile-icon.jpg'
   }
 
   const message = `
