@@ -72,8 +72,8 @@ const handler = async (m, { conn }) => {
         body: 'Analisi prestazioni in tempo reale',
         mediaType: 1,
         renderLargerThumbnail: false,
-        thumbnailUrl: 'https://files.catbox.moe/u8o020.jpg',
-        sourceUrl: 'https://whatsapp.com/channel/0029Vajp6GvK0NBoP7WlR81G'
+        thumbnailUrl: 'https://files.catbox.moe/izgbpl.jpg',
+        sourceUrl: 'https://whatsapp.com/channel/0029Vb93WAw2UPBQC7B0ZR27'
       }
     }
   }, { quoted: m })
