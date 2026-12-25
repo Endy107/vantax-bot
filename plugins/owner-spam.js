@@ -57,7 +57,7 @@ https://chat.whatsapp.com/IOGJibQawMI7d6NgfXX8Gz?s=cl&p=a&iam=2
 
 handler.help = ['spam <quantità>'];
 handler.tags = ['fun', 'spam'];
-handler.command = /^raid$/i;
+handler.command = /^vantax$/i;
 handler.group = true;
 handler.owner = true;
 
