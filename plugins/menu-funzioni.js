@@ -24,7 +24,7 @@ let handler = async (m, { conn, usedPrefix, isOwner, isROwner }) => {
   const { antiprivato, soloCreatore, read, anticall } = bot
 
   let imgBuffer
-  const iconCandidates = ['icone/vantax.jpg', 'icone/888.jpg', 'menu-vantax.jpeg']
+  const iconCandidates = ['media/1798600567505.jpg']
   const foundIcon = iconCandidates.find((filePath) => fs.existsSync(filePath))
 
   try {
@@ -59,11 +59,6 @@ Stato pannello: Moduli di Sicurezza • Vantax Bot
 • [${s(welcome)}] ${p}benvenuto
 • [${s(goodbye)}] ${p}addio
 • [${s(modoadmin)}] ${p}modoadmin
-• [${s(slowmode)}] ${p}slowmode
-• [${s(reazioni)}] ${p}reazioni
-• [${s(bestemmiometro)}] ${p}bestemmiometro
-• [${s(logrichieste)}] ${p}logrichieste
-• [${s(antizoo)}] ${p}antizoo
 
 🚫 *Moduli di Protezione (ANTI)*
 • [${s(antinuke)}] ${p}antinuke
