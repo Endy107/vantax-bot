@@ -19,6 +19,7 @@
     "cheerio": "^1.0.0",
     "file-type": "^19.6.0",
     "lodash": "^4.17.21",
+    "lowdb": "^7.0.0",
     "moment-timezone": "^0.5.46",
     "node-fetch": "^3.3.2",
     "pino": "^9.5.0",
